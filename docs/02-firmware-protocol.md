@@ -23,6 +23,7 @@ Jangan menambah logika bisnis ke firmware tanpa diminta.
 | `off` | Pompa OFF |
 | `toggle` | Membalik status |
 | `status` | Minta status sekarang, tidak mengubah apa pun |
+| `wifi` | Minta status WiFi (balasan `[WIFI] ...`) |
 
 ## Pesan (ESP32 → backend)
 
@@ -30,7 +31,26 @@ Jangan menambah logika bisnis ke firmware tanpa diminta.
 |---|---|
 | `[POMPA] ON (<sumber>)` / `[POMPA] OFF (<sumber>)` | Setiap kali status di-set (termasuk set ke nilai yang sama) |
 | `[STATUS] ON` / `[STATUS] OFF` | Balasan perintah `status` |
-| `[ERR] perintah: on \| off \| toggle \| status` | Perintah tidak dikenal |
+| `[ERR] perintah: on \| off \| toggle \| status \| wifi` | Perintah tidak dikenal |
+| `[WIFI] MENCOBA <ssid>` | Mulai mencoba satu SSID |
+| `[WIFI] GAGAL <ssid>` | SSID itu tidak tersambung dalam 12 detik |
+| `[WIFI] TERHUBUNG <ssid> <ip> rssi=<dBm>` | Tersambung (juga balasan `wifi`) |
+| `[WIFI] HOTSPOT "ALAT BELUM CONNECT" 192.168.4.1` | Semua SSID gagal, hotspot cadangan menyala |
+| `[WIFI] HOTSPOT MATI` | Hotspot dimatikan karena sudah tersambung |
+| `[WIFI] TERPUTUS` | Koneksi WiFi hilang; mulai mencoba ulang dari SSID pertama |
+
+## WiFi
+
+- Daftar SSID ada di `firmware/pompa_relay/secrets.h` (**tidak di-commit**, ada di `.gitignore`).
+  Salin dari `secrets.example.h` lalu isi; tanpa file ini firmware tidak bisa di-compile.
+  Minta kredensialnya ke pemilik proyek, jangan ditulis di docs/commit.
+- Urutan: SSID lapangan dulu, lalu SSID testing. Timeout 12 detik per SSID.
+- Kalau semua gagal: hotspot terbuka **"ALAT BELUM CONNECT"** (IP `192.168.4.1`), lalu coba ulang
+  semua SSID tiap 30 detik. Saat tersambung, hotspot dimatikan.
+- Proses WiFi tidak memblokir: perintah serial dan tombol tetap jalan selama mencoba/hotspot.
+- **Belum ada API lewat jaringan.** WiFi baru sebatas tersambung; kontrol pompa masih lewat serial.
+- Hasil uji: `@adbayu` kadang gagal di percobaan pertama setelah boot, lalu berhasil di percobaan
+  ulang berikutnya. Hotspot cadangan terlihat dari laptop saat semua SSID dibuat gagal.
 
 Nilai `<sumber>`:
 
@@ -63,6 +83,8 @@ RE_STATUS = re.compile(r"\[STATUS\] (ON|OFF)")
 6. Tidak ada ID perintah/ack; korelasi balasan dilakukan dengan membaca `[POMPA]`/`[STATUS]` berikutnya.
 
 ## Flash / upload firmware
+
+Pastikan `firmware/pompa_relay/secrets.h` sudah ada (lihat bagian WiFi).
 
 ```powershell
 arduino-cli compile --fqbn esp32:esp32:esp32 firmware/pompa_relay

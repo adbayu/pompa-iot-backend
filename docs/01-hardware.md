@@ -24,6 +24,9 @@ Pin yang dipakai:
 | GPIO2 | LED onboard, menyala = pompa ON |
 | GPIO0 | Tombol BOOT, dipakai sebagai toggle manual pompa |
 
+WiFi: ESP32 tersambung ke SSID di `secrets.h`; kalau gagal menyalakan hotspot
+"ALAT BELUM CONNECT". Detail di [02-firmware-protocol.md](02-firmware-protocol.md#wifi).
+
 ## Modul relay
 
 - Modul relay 1 channel 5V, optocoupler, kontak 10A.

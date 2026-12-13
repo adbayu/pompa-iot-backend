@@ -56,6 +56,7 @@ Firmware tidak punya auto-off, jadi backend yang menanggung keselamatan:
 - Bahasa/framework backend dan database.
 - Apakah perlu auth (siapa boleh menyalakan pompa).
 - Nilai batas maksimum durasi ON.
-- Tetap USB serial, atau pindah ke WiFi (HTTP/MQTT) di ESP32.
+- Tetap USB serial, atau pindah ke WiFi (HTTP/MQTT) di ESP32. ESP32 sudah bisa tersambung WiFi
+  (lihat 02), tapi belum punya API jaringan — perlu perubahan firmware.
 - Apakah perlu watchdog di firmware (auto-off kalau tidak ada heartbeat dari backend) —
   ini satu-satunya pengaman bila laptop/backend mati total; memerlukan perubahan firmware.

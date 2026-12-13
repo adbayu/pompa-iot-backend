@@ -3,6 +3,7 @@ __pycache__/
 .venv/
 venv/
 .env
+firmware/**/secrets.h
 node_modules/
 build/
 *.log
