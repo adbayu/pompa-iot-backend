@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kontrol Pompa</title>
+<style>
+  :root {
+    --bg: #f3f5f2; --card: #fff; --ink: #18221c; --muted: #66736b; --line: #dfe5e0;
+    --on: #1f9d55; --on-soft: #e3f4ea; --off: #4b5563; --off-soft: #eceff1; --warn: #c2410c;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; background: var(--bg); color: var(--ink); }
+  main { max-width: 440px; margin: 0 auto; padding: 32px 20px; }
+  header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
+  h1 { font-size: 20px; margin: 0; }
+  .conn { font-size: 13px; color: var(--muted); display: flex; align-items: center; gap: 6px; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--warn); }
+  .conn.ok .dot { background: var(--on); }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 24px; margin-bottom: 16px; }
+  .state { text-align: center; }
+  .badge { display: inline-block; font-size: 13px; font-weight: 600; letter-spacing: .04em; padding: 4px 12px;
+           border-radius: 999px; background: var(--off-soft); color: var(--off); }
+  .on .badge { background: var(--on-soft); color: var(--on); }
+  .big { font-size: 56px; font-weight: 700; margin: 12px 0 4px; }
+  .on .big { color: var(--on); }
+  .sub { color: var(--muted); font-size: 14px; min-height: 20px; font-variant-numeric: tabular-nums; }
+  .btns { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 20px; }
+  button { font: inherit; font-weight: 600; font-size: 16px; padding: 14px; border-radius: 12px; border: 1px solid var(--line);
+           background: #fff; color: var(--ink); cursor: pointer; }
+  button.primary { background: var(--on); border-color: var(--on); color: #fff; }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+  h2 { font-size: 14px; margin: 0 0 10px; color: var(--muted); font-weight: 600; }
+  ul { list-style: none; margin: 0; padding: 0; font-size: 14px; max-height: 220px; overflow: auto; }
+  li { padding: 6px 0; border-bottom: 1px solid var(--line); display: flex; gap: 10px; }
+  li span { color: var(--muted); font-variant-numeric: tabular-nums; }
+  .err { color: var(--warn); font-size: 14px; margin-top: 12px; min-height: 18px; text-align: center; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Kontrol Pompa</h1>
+    <div class="conn" id="conn"><span class="dot"></span><span id="connText">Menghubungkan…</span></div>
+  </header>
+
+  <section class="card state" id="stateCard">
+    <span class="badge" id="badge">—</span>
+    <div class="big" id="big">—</div>
+    <div class="sub" id="sub"></div>
+    <div class="btns">
+      <button class="primary" id="btnOn">Nyalakan</button>
+      <button id="btnOff">Matikan</button>
+    </div>
+    <div class="err" id="err"></div>
+  </section>
+
+  <section class="card">
+    <h2>Riwayat</h2>
+    <ul id="log"></ul>
+  </section>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const fmt = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+let busy = false;
+
+function render(d) {
+  $("conn").classList.toggle("ok", d.connected);
+  $("connText").textContent = d.connected ? `ESP32 · ${d.port}` : `ESP32 tidak terhubung (${d.port})`;
+  const on = d.pump === true;
+  $("stateCard").classList.toggle("on", on);
+  $("badge").textContent = d.pump == null ? "TIDAK DIKETAHUI" : on ? "MENYALA" : "MATI";
+  $("big").textContent = d.pump == null ? "—" : on ? "ON" : "OFF";
+  $("sub").textContent = on ? `Menyala ${fmt(d.on_seconds)}`
+                            : d.last_event ? `Terakhir diubah lewat: ${d.last_event}` : "";
+  $("btnOn").disabled = busy || !d.connected || on;
+  $("btnOff").disabled = busy || !d.connected || d.pump === false;
+  $("log").innerHTML = d.log.map(e => `<li><span>${e.t}</span>${e.msg.replace(/</g, "&lt;")}</li>`).join("");
+}
+
+async function refresh() {
+  try {
+    const r = await fetch("/api/status");
+    render(await r.json());
+  } catch { $("connText").textContent = "Backend tidak bisa dihubungi"; $("conn").classList.remove("ok"); }
+}
+
+async function pump(action) {
+  busy = true; $("err").textContent = "";
+  $("btnOn").disabled = $("btnOff").disabled = true;
+  try {
+    const r = await fetch("/api/pump", { method: "POST", headers: { "Content-Type": "application/json" },
+                                         body: JSON.stringify({ action }) });
+    const d = await r.json();
+    if (!r.ok) $("err").textContent = d.error || "Gagal";
+    else render(d);
+  } catch { $("err").textContent = "Backend tidak bisa dihubungi"; }
+  busy = false; refresh();
+}
+
+$("btnOn").onclick = () => pump("on");
+$("btnOff").onclick = () => pump("off");
+refresh();
+setInterval(refresh, 1000);
+</script>
+</body>
+</html>
